@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for scripts/check_graph.py (v2.5.0). Stdlib only, no model,
+"""Self-test for scripts/check_graph.py (v2.5.1). Stdlib only, no model,
 no network: builds throwaway book fixtures in a temp dir and asserts
 each G-rule fires (or does not fire) as specified in docs/GRAPH.md.
 Usage: python3 scripts/selftest_check_graph.py  (exit 0 = all pass)
@@ -114,6 +114,63 @@ def main():
         failures, _, _ = run(book)
         ok("G2 parent age inversion fails",
            any("G2" in f for f in failures))
+
+        # 4a. G2 (v2.5.1): junior -> senior edge, both ages stated, gap
+        # enough — the sample book's own wording ("祖孙：阿爷是阿子的爷爷").
+        # Old code assumed `from` was senior and would fail this.
+        book = make_book(os.path.join(tmp, "g2a"), characters=(
+            "# Characters\n\n## 阿子\n\n- Age 25.\n\n## 阿爷\n\n- Age 70.\n\n"),
+            knows="# Knows Lists\n\n## 阿子\n\n- Knows the plan (chapter 1).\n\n"
+                  "## 阿爷\n\n- Knows the plan (chapter 1).\n\n",
+            relations={"version": 1, "relations": [
+                {"from": "阿子", "to": "阿爷", "type": "血缘",
+                 "detail": "祖孙：阿爷是阿子的爷爷",
+                 "since_chapter": 1, "status": "active"}]})
+        failures, _, _ = run(book)
+        ok("G2 junior-to-senior edge with stated ages passes",
+           not any("G2" in f for f in failures))
+
+        # 4b. G2 (v2.5.1): the other wording — "阿子的爷爷是阿爷".
+        book = make_book(os.path.join(tmp, "g2b"), characters=(
+            "# Characters\n\n## 阿子\n\n- Age 25.\n\n## 阿爷\n\n- Age 70.\n\n"),
+            knows="# Knows Lists\n\n## 阿子\n\n- Knows the plan (chapter 1).\n\n"
+                  "## 阿爷\n\n- Knows the plan (chapter 1).\n\n",
+            relations={"version": 1, "relations": [
+                {"from": "阿子", "to": "阿爷", "type": "血缘",
+                 "detail": "阿子的爷爷是阿爷",
+                 "since_chapter": 1, "status": "active"}]})
+        failures, _, _ = run(book)
+        ok("G2 'X 的爷爷是 Y' wording passes",
+           not any("G2" in f for f in failures))
+
+        # 4c. G2 (v2.5.1): senior -> junior edge, gap too small — still
+        # fails, and the message names the senior side.
+        book = make_book(os.path.join(tmp, "g2c"), characters=(
+            "# Characters\n\n## 阿爷\n\n- Age 40.\n\n## 阿子\n\n- Age 25.\n\n"),
+            knows="# Knows Lists\n\n## 阿爷\n\n- Knows the plan (chapter 1).\n\n"
+                  "## 阿子\n\n- Knows the plan (chapter 1).\n\n",
+            relations={"version": 1, "relations": [
+                {"from": "阿爷", "to": "阿子", "type": "血缘",
+                 "detail": "祖孙：阿爷是阿子的爷爷",
+                 "since_chapter": 1, "status": "active"}]})
+        failures, _, _ = run(book)
+        ok("G2 senior-to-junior edge with small gap fails",
+           any("G2" in f and "阿爷" in f and "阿子" in f for f in failures))
+
+        # 4d. G2 (v2.5.1): detail names no senior — falls back to the old
+        # assumption (from = senior) and says so in the message.
+        book = make_book(os.path.join(tmp, "g2d"), characters=(
+            "# Characters\n\n## 阿父\n\n- Age 30.\n\n## 阿子\n\n- Age 25.\n\n"),
+            knows="# Knows Lists\n\n## 阿父\n\n- Knows the plan (chapter 1).\n\n"
+                  "## 阿子\n\n- Knows the plan (chapter 1).\n\n",
+            relations={"version": 1, "relations": [
+                {"from": "阿父", "to": "阿子", "type": "血缘",
+                 "detail": "父子",
+                 "since_chapter": 1, "status": "active"}]})
+        failures, _, _ = run(book)
+        ok("G2 no senior in detail falls back to edge direction",
+           any("G2" in f and "assumed from edge direction" in f
+               for f in failures))
 
         # 5. G3: same person, same day, same time slot, two places.
         book = make_book(os.path.join(tmp, "g3"), events={

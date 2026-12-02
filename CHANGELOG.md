@@ -1,6 +1,21 @@
 # CHANGELOG
 
-## 2026-12-02 — v2.5.0: relation / event / timeline graph + pre-draft beats gate (not pushed yet)
+## 2026-12-02 — v2.5.1: fix G2 seniority direction (patch, pushed same day)
+- `scripts/check_graph.py` G2 only: the senior side of a 血缘 edge is
+  now read from the relation `detail` wording ("X 是 Y 的爷爷/父亲…"
+  or "Y 的爷爷是 X"), not assumed from the edge direction. The sample
+  book writes its grandparent edge junior -> senior (沈昭 -> 沈老爷子),
+  so the old code misfired the moment the senior's age was stated
+  (26 − 70 < 30); the check only passed before because the senior's age
+  was "unknown" and the comparison was skipped. If the detail names no
+  senior, G2 falls back to from = senior and says so in the message.
+- `scripts/selftest_check_graph.py`: 4 new G2 assertions (21 total) —
+  junior -> senior with stated ages passes, both detail wordings pass,
+  senior -> junior with too small a gap fails, no-senior fallback fails
+  with the fallback noted. `docs/GRAPH.md` G2 wording updated to match.
+  Hard rule 18 unchanged; no other script touched.
+
+## 2026-12-02 — v2.5.0: relation / event / timeline graph + pre-draft beats gate (pushed 2026-12-02, tag v2.5.0)
 - Graph first layer (Hard rule 18, `docs/GRAPH.md`): `state/relations.json`
   (typed edges — 血缘/姻亲/师徒/主仆/仇敌/盟友/恋人/上下级 — with
   direction, `since_chapter`, `status`; ended relations are recorded with

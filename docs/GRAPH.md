@@ -41,7 +41,11 @@ Principles:
   盟友 / 恋人 / 上下级.
 - Edges are directed (`from` → `to`) and carry `since_chapter`.
   For a 血缘 edge, `detail` must say which side is senior
-  （父亲/母亲/爷爷/奶奶/儿子/女儿……） — the age check (G2) reads it.
+  （父亲/母亲/爷爷/奶奶/儿子/女儿……） — the age check (G2) reads the
+  senior side from that wording ("X 是 Y 的爷爷/父亲…" or
+  "Y 的爷爷是 X"), never from the edge direction: the sample book
+  writes its grandparent edge junior -> senior. If the detail names
+  no senior, G2 falls back to from = senior and says so.
 - Aliases are settled in `bible/characters.md` first (`Aliases:` line
   under the heading). Relations may use an alias; the checker resolves
   it to the canonical name. Two people sharing a surname are never
@@ -82,7 +86,7 @@ python3 scripts/check_graph.py <book_dir> [--derive] [--render <out.md>] [--init
 | Rule | What it checks | Level |
 |---|---|---|
 | G1 | Dangling references: relation/event points at an unknown person, thread, event id or relation; event chapter has no chapter file | Blocking |
-| G2 | Family age inversion: parent < 15 years older, grandparent < 30 years older (only when both ages are stated); died before born | Blocking |
+| G2 | Family age inversion: parent < 15 years older, grandparent < 30 years older (only when both ages are stated; senior side read from the detail wording, edge direction is not trusted); died before born | Blocking |
 | G3 | One person in two events, same day, same time slot | Blocking |
 | G4 | Knows-list line citing a thread (Fxx) as known by a character who took part in no event that planted or touched that thread | Blocking |
 | G5 | Relation without type / outside the enum / without since_chapter / status; ended without until_chapter; event without id / chapter / day / place / participants / cause / effect; duplicate event id | Blocking |

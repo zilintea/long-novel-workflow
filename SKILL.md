@@ -4,12 +4,12 @@ description: Write long serialised fiction chapter by chapter without losing con
 license: MIT
 compatibility: Works with any agent that can read SKILL.md and edit files (Claude Code, Codex, Muse, OpenCode, OpenClaw, WorkBuddy). Scripts need Python 3.9+ and use only the standard library; no network, no model account, no extra install.
 metadata:
-  version: 2.5.0
+  version: 2.5.1
   author: zilintea
   language: zh, en
 ---
 
-# Long Novel Workflow · SKILL (v2.5.0)
+# Long Novel Workflow · SKILL (v2.5.1)
 
 **Positioning:** traffic-type serialised fiction, Chinese first, English second phase.
 A novel is a state machine, not a chat. Earlier chapters fall out of context, so
@@ -71,6 +71,13 @@ before any chapter is drafted or any contract generated from the
 outline. Every changed check script ships a no-model self-test
 (`scripts/selftest_check_graph.py`,
 `scripts/selftest_beat_budget.py`).
+v2.5.1 fixes G2 only: the senior side of a 血缘 edge is now read
+from the relation `detail` wording ("X 是 Y 的爷爷/父亲…" or
+"Y 的爷爷是 X"), not assumed from the edge direction — the sample
+book writes its grandparent edge junior -> senior, and the old
+assumption misfired the moment the senior's age was stated. If the
+detail names no senior, G2 falls back to from = senior and says so
+in the failure message. Hard rule 18 is unchanged.
 
 ## Parameters (user says it, otherwise the default)
 

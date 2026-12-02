@@ -316,17 +316,52 @@ def check_book(book):
             return "parent", 15
         return None, 0
 
+    # Kinship words, longest first so "爷爷" wins over "爷" in the regex.
+    _KIN_ALT = "|".join(re.escape(w) for w in sorted(
+        _GRANDPARENT_WORDS + _PARENT_WORDS, key=len, reverse=True))
+
+    def _clean_name(name):
+        # "祖孙：沈老爷子" -> "沈老爷子"; drop trailing clauses.
+        name = re.split(r"[：:]", name)[-1].strip()
+        return re.split(r"[，。、；;]", name)[0].strip()
+
+    def _senior_in_detail(detail, frm, to):
+        """Return (senior_name, junior_name, read_from_detail).
+
+        The edge direction does not say who is senior — the sample book
+        writes its grandparent edge junior -> senior (沈昭 -> 沈老爷子),
+        so assuming from = senior misfires the moment the senior's age
+        is stated. Read the senior side from the detail wording instead:
+        "X 是 Y 的爷爷/父亲…" (X is senior) or "Y 的爷爷是 X" (X is
+        senior, Y junior). If the detail names no senior, fall back to
+        the old assumption (from = senior).
+        """
+        detail = detail or ""
+        m = re.search(r"(.+?)\s*是\s*(.+?)\s*的(?:" + _KIN_ALT + r")", detail)
+        if m:
+            return _clean_name(m.group(1)), _clean_name(m.group(2)), True
+        m = re.search(r"(.+?)\s*的(?:" + _KIN_ALT + r")\s*是\s*(.+)", detail)
+        if m:
+            return _clean_name(m.group(2)), _clean_name(m.group(1)), True
+        return frm, to, False
+
     for i, rel in enumerate(relations):
         if not isinstance(rel, dict) or rel.get("type") != "血缘":
             continue
         kind, gap = _seniority(rel.get("detail"))
         if not kind:
             continue
-        a, b = _age(rel.get("from")), _age(rel.get("to"))
+        senior, junior, from_detail = _senior_in_detail(
+            rel.get("detail"), rel.get("from"), rel.get("to"))
+        a, b = _age(senior), _age(junior)
         if a is not None and b is not None and a - b < gap:
-            failures.append(f"G2 relations[{i}]: {rel.get('from')} (age {a}) "
-                            f"cannot be the {kind} of {rel.get('to')} "
-                            f"(age {b}) — needs a gap of >= {gap} years")
+            how = ("senior read from detail" if from_detail else
+                   "senior assumed from edge direction — "
+                   "detail names no senior")
+            failures.append(f"G2 relations[{i}]: {senior} (age {a}) "
+                            f"cannot be the {kind} of {junior} "
+                            f"(age {b}) — needs a gap of >= {gap} years "
+                            f"({how})")
     for name, info in people.items():
         if not isinstance(info, dict):
             continue
