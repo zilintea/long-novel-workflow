@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## 2026-12-02 — v2.5.0: relation / event / timeline graph + pre-draft beats gate (not pushed yet)
+- Graph first layer (Hard rule 18, `docs/GRAPH.md`): `state/relations.json`
+  (typed edges — 血缘/姻亲/师徒/主仆/仇敌/盟友/恋人/上下级 — with
+  direction, `since_chapter`, `status`; ended relations are recorded with
+  `until_chapter`, never deleted), `state/events.json` (numbered events
+  with chapter/day/time/place/participants and cause → effect),
+  upgraded `state/timeline.md` (one clock, one line per chapter, parallel
+  threads labelled, flashbacks marked “叙事时间 ≠ 故事时间”), and a
+  generated `state/characters.json` mirror derived from
+  `bible/characters.md` (never hand-edited; a stale mirror fails the check).
+- New script `scripts/check_graph.py` (stdlib only): G1 dangling
+  references, G2 family age inversion (parent >= 15y, grandparent >= 30y),
+  G3 one person in two events in the same day + time slot, G4 knows-list
+  lines citing a thread the character never took part in, G5 table shape,
+  G6 dead assets (>= 30 chapters unreferenced, warning), G7 ended
+  relations still acted on (warning). `--derive` regenerates the mirror,
+  `--render` writes a derived Mermaid graph + timeline, `--init` creates
+  empty tables for pre-v2.5.0 books. Self-test
+  `scripts/selftest_check_graph.py` (17 assertions, no model).
+- Pre-draft beats gate: `scripts/beat_budget.py gate <user_outline.yaml>`
+  (or `gate --book <book_dir>`) now blocks drafting on a thin outline —
+  consecutive chapters from 1, hook >= 10 chars, known desire, >= 1 beat
+  with text, per-beat budgets. Self-test
+  `scripts/selftest_beat_budget.py` (12 assertions, no model).
+- Sample book 《回声》: graph tables filled from chapters 1–3 only
+  (relations: 沈昭—陆明远 仇敌 / 沈昭—沈老爷子 血缘 / 沈昭—顾言舟 盟友;
+  events E01–E04 — chapter 2 is two events, study then bookshop;
+  沈老爷子 registered as a supporting character with aliases 沈小姐 /
+  顾老板 / 爷爷 normalised in the character table). `check_graph.py`
+  PASS (0 warnings); all five existing checks still PASS.
+- Graph entries register only in CHAPTER_COMMIT and roll back with the
+  chapter that registered them (rollback-tested on a scratch copy).
+- Not done (per proposal): character images, storyboards, staging,
+  MCP server / workbench untouched, no full genealogy tree.
+
 ## 2026-11-24 — v2.4.0: user-driven mode P2 (beat budgets, submission levels, MCP parity) — pushed 2026-11-24
 - Per-beat word budgets: `scripts/beat_budget.py` gives every must_happen
   beat a target length (explicit `budget:` in user_outline.yaml, or the

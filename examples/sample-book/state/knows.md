@@ -24,3 +24,10 @@ never told.
 - Knows his bookshop paper has a watermark (chapter 2 — it is his paper).
 - Does NOT know who used his paper for the letter (open — F02).
 - Does NOT know 沈昭 was reborn.
+
+## 沈老爷子
+
+- Knows 沈昭回来了 (chapter 1 — he spoke to her at breakfast).
+- Knows the study drawer key is his to give (chapter 1 — he told 沈昭 where it is).
+- Does NOT know the key is missing (chapter 1 — he believes it is in the drawer by the study door).
+- Does NOT know 沈昭 was reborn.

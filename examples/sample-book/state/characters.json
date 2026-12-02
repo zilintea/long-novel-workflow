@@ -1,0 +1,31 @@
+{
+  "_generated": "DO NOT HAND-EDIT — derived from bible/characters.md by check_graph.py --derive; stale mirrors fail the check",
+  "characters": [
+    {
+      "name": "沈昭",
+      "aliases": [
+        "沈小姐"
+      ],
+      "age": 26
+    },
+    {
+      "name": "陆明远",
+      "aliases": [],
+      "age": 30
+    },
+    {
+      "name": "顾言舟",
+      "aliases": [
+        "顾老板"
+      ],
+      "age": 28
+    },
+    {
+      "name": "沈老爷子",
+      "aliases": [
+        "爷爷"
+      ],
+      "age": null
+    }
+  ]
+}

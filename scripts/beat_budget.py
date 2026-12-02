@@ -11,8 +11,24 @@ are 2100-4000 characters (target 3000), en chapters 1500-2500 words
 beats without one split the remainder evenly (round_half_up, remainder to
 the earliest beats). The chapter target may be overridden per book with
 `book.chapter_target_chars` (zh) / `book.chapter_target_words` (en).
+
+v2.5.0 adds the pre-draft beats gate (Hard rule 18): before any chapter
+is drafted — and before contracts are generated from the outline — the
+whole outline must pass `beat_budget.py gate`. The gate checks every
+chapter in the outline: consecutive chapter numbers from 1, a hook of
+>= 10 chars, a known desire, >= 1 must_happen beat with text, and the
+per-beat budgets from check_budgets. It is a blocking gate: a chapter
+that cannot fill its length, or has no hook, is caught before drafting,
+not after the prose is written. Usage:
+  python3 scripts/beat_budget.py gate <user_outline.yaml>
+  python3 scripts/beat_budget.py gate --book <book_dir>
 """
 import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import user_outline as uo  # noqa: E402
 
 ZH = {"target": 3000, "floor": 2100, "max": 4000, "beat_min": 200}
 EN = {"target": 2000, "floor": 1500, "max": 2500, "beat_min": 100}
@@ -89,3 +105,111 @@ def check_budgets(chapter, language="zh", target=None):
                         "warning, never blocking, but check the beats are "
                         "not over-planned")
     return failures, warnings
+
+
+def check_beats_gate(chapters, language="zh", target=None):
+    """Pre-draft beats gate over a whole outline (v2.5.0, Hard rule 18).
+
+    `chapters` is the list of chapter mappings from user_outline.yaml
+    (see user_outline.outline_chapters). Returns (failures, warnings).
+    Every chapter must: be numbered consecutively from 1, carry a hook
+    of >= 10 chars, name a known desire (or auto), and have >= 1
+    must_happen beat with text; the per-beat budgets must pass
+    check_budgets. Nothing here looks at prose — the gate runs before
+    any chapter is drafted, so a thin chapter is caught here, not in
+    the chapter audit after the writing is done.
+    """
+    failures, warnings = [], []
+    if target is None:
+        target = limits(language)["target"]
+    numbers = []
+    for ch in chapters:
+        if not isinstance(ch, dict):
+            failures.append(f"chapter entry is not a mapping: {ch!r}")
+            continue
+        num = ch.get("chapter")
+        if not isinstance(num, int) or isinstance(num, bool):
+            failures.append(f"chapter entry missing int `chapter`: {ch!r}")
+            continue
+        numbers.append(num)
+        label = f"chapter {num}"
+        hook = (ch.get("hook") or "").strip()
+        if len(hook) < 10:
+            failures.append(f"{label}: missing or too-short `hook` "
+                            f"(need >= 10 chars) — no drafting without a hook")
+        desire = ch.get("desire", "auto")
+        if desire not in uo.DESIRES and desire not in uo.DESIRE_ZH:
+            failures.append(f"{label}: unknown desire {desire!r}")
+        beats = ch.get("must_happen") or []
+        if not isinstance(beats, list) or not beats:
+            failures.append(f"{label}: missing `must_happen` beats "
+                            f"(need >= 1) — a chapter with no beats has "
+                            f"nothing to fill its length")
+        else:
+            for beat in beats:
+                if not isinstance(beat, dict) or not (beat.get("beat") or "").strip():
+                    failures.append(f"{label}: must_happen beat missing "
+                                    f"text: {beat!r}")
+        bf, bw = check_budgets(ch, language, target)
+        failures.extend(bf)
+        warnings.extend(bw)
+    if numbers != list(range(1, len(numbers) + 1)):
+        failures.append(f"chapter numbers {numbers} are not consecutive "
+                        f"from 1 — a gap or duplicate means a chapter is "
+                        f"missing from the outline")
+    return failures, warnings
+
+
+def _load_gate_input(argv):
+    """Return (outline, language, target) for the gate CLI, or raise."""
+    if argv == ["--book"]:
+        raise ValueError("usage: beat_budget.py gate --book <book_dir>")
+    if len(argv) == 2 and argv[0] == "--book":
+        sub = uo.load_submission(argv[1])
+        if sub["outline"] is None:
+            raise ValueError(f"{argv[1]}: no user_submission/user_outline.yaml "
+                             f"— the beats gate only applies to an outline; "
+                             f"full-auto / author-gated books gate their "
+                             f"beats in the chapter contract instead")
+        outline = sub["outline"]
+    elif len(argv) == 1:
+        outline = uo.load_yaml_file(argv[0])
+        if not isinstance(outline, dict):
+            raise ValueError(f"{argv[0]}: top level must be a mapping")
+    else:
+        raise ValueError("usage: beat_budget.py gate <user_outline.yaml> | "
+                         "gate --book <book_dir>")
+    book = outline.get("book") or {}
+    language = book.get("language") if isinstance(book.get("language"), str) else "zh"
+    return outline, language, chapter_target(book, language)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] != "gate":
+        print("usage: beat_budget.py gate <user_outline.yaml> | "
+              "gate --book <book_dir>", file=sys.stderr)
+        sys.exit(2)
+    try:
+        outline, language, target = _load_gate_input(sys.argv[2:])
+        chapters = uo.outline_chapters(outline)
+    except (ValueError, OSError) as e:
+        print(f"beat_budget gate: FAIL: {e}", file=sys.stderr)
+        sys.exit(1)
+    failures, warnings = check_beats_gate(chapters, language, target)
+    for w in warnings:
+        print(f"WARN: {w}")
+    for f in failures:
+        print(f"FAIL: {f}")
+    if failures:
+        print(f"beat_budget gate: FAIL ({len(failures)} blocking, "
+              f"{len(warnings)} warnings)")
+        sys.exit(1)
+    beats = sum(len(ch.get("must_happen") or []) for ch in chapters
+                if isinstance(ch, dict))
+    print(f"beat_budget gate: PASS ({len(chapters)} chapters, {beats} beats, "
+          f"{len(warnings)} warnings)")
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,7 +1,16 @@
 # Continuity Audit (arc review / every 30 chapters)
 
 Run `scripts/check_continuity.py` first — this checklist is the human read
-on top of it.
+on top of it. Then run `scripts/check_graph.py` (v2.5.0, G1–G7) — the
+graph is the machine read on relations, events and the timeline.
+
+- [ ] Graph tables are complete for the arc: every new relation is a typed
+      edge in `state/relations.json`, every change is a numbered event in
+      `state/events.json`, and `state/timeline.md` names the thread(s) of
+      every chapter (see `docs/GRAPH.md`).
+- [ ] No dead assets: no registered character, thread or prop has gone
+      30 chapters without a reference (G6) without a decision — a scene
+      or a retirement, not silence.
 
 - [ ] Every open foreshadowing thread has a `payoff_due` chapter, or is actively
       `progressing` / explicitly `deferred` with `target_chapter`. No thread is silently dropped.

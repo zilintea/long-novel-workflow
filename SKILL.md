@@ -4,12 +4,12 @@ description: Write long serialised fiction chapter by chapter without losing con
 license: MIT
 compatibility: Works with any agent that can read SKILL.md and edit files (Claude Code, Codex, Muse, OpenCode, OpenClaw, WorkBuddy). Scripts need Python 3.9+ and use only the standard library; no network, no model account, no extra install.
 metadata:
-  version: 2.4.0
+  version: 2.5.0
   author: zilintea
   language: zh, en
 ---
 
-# Long Novel Workflow · SKILL (v2.4.0)
+# Long Novel Workflow · SKILL (v2.5.0)
 
 **Positioning:** traffic-type serialised fiction, Chinese first, English second phase.
 A novel is a state machine, not a chat. Earlier chapters fall out of context, so
@@ -53,6 +53,24 @@ getSubmissionLevel, runs the same Python scripts (one source of truth),
 and its audit/commit path now also runs check_contract.py +
 check_fidelity.py, which skip gracefully on books without contracts or
 submissions.
+v2.5.0 adds the relation / event / timeline graph (Hard rule 18, see
+`docs/GRAPH.md`): `state/relations.json` (typed edges — 血缘/姻亲/师徒/
+主仆/仇敌/盟友/恋人/上下级 — with direction, `since_chapter` and
+`status`), `state/events.json` (numbered events with chapter/day/place/
+participants and cause → effect), an upgraded `state/timeline.md`
+(one clock, one line per chapter, parallel threads labelled), and a
+generated `state/characters.json` mirror derived from
+`bible/characters.md` by `scripts/check_graph.py --derive` (never
+hand-edited; a stale mirror fails the check). `scripts/check_graph.py`
+checks G1–G7 (dangling references, family age inversion, one person in
+two places at one time, knows vs event participation, table shape,
+dead assets >= 30 chapters, ended relations still acted on). The
+beats gate is now a formal pre-draft gate: `scripts/beat_budget.py
+gate <user_outline.yaml>` (or `gate --book <book_dir>`) must pass
+before any chapter is drafted or any contract generated from the
+outline. Every changed check script ships a no-model self-test
+(`scripts/selftest_check_graph.py`,
+`scripts/selftest_beat_budget.py`).
 
 ## Parameters (user says it, otherwise the default)
 
@@ -61,13 +79,13 @@ submissions.
 | Mode | — | `full-auto` (AI generates everything) or `author-gated` (AI proposes, author approves). `user-driven` (v2.2.0): the author submits brief + outline + chapter data and the AI follows it — see `docs/USER_DRIVEN.md`. Choose the mode in Step 0; user-driven skips the market scan. |
 | Target language | LANG | Chinese first (`zh`); English (`en`) is phase 2. Read `data/languages/<LANG>.yaml`. |
 | Book length | N | Target chapters, default **100** (presets 50/80/100/150/250/custom, or blank for open-ended serialisation); tolerance ±10 when T >= 50, else max(1, round_half_up(0.1T)). A short-story probe is 1–3 chapters, or a target-words goal (5000/10000/20000/custom). |
-| Chapter length | L | zh: 2100–4000 characters/chapter (probe floor 800; short-word mode 1500); en: 1500–2500 words/chapter (probe floor 600). Above the max is a warning, never blocking. Per-beat budgets (v2.4.0): each must_happen beat gets a target length in the contract (`beat_budgets`, `scripts/beat_budget.py`); a beat below 200 chars (en 100 words) fails validation — it cannot carry a scene. |
+| Chapter length | L | zh: 2100–4000 characters/chapter (probe floor 800; short-word mode 1500); en: 1500–2500 words/chapter (probe floor 600). Above the max is a warning, never blocking. Per-beat budgets (v2.4.0): each must_happen beat gets a target length in the contract (`beat_budgets`, `scripts/beat_budget.py`); a beat below 200 chars (en 100 words) fails validation — it cannot carry a scene. Pre-draft beats gate (v2.5.0, Hard rule 18): `beat_budget.py gate` must pass before any chapter is drafted. |
 | Genre formula (pilot) | — | Rebirth-revenge + identity-suspense + strong-relationship. Other genres live in `data/genres/`, never hard-coded here. |
 | Platform (primary) | — | zh: Fanqie / Qimao; en: Royal Road. See `docs/TRAFFIC.md`. |
 | Desire payoff | — | Every chapter pays off ≥1 of the **8 desires** (or `auto` for AI selection); `payoff_size` defaults to `auto` (AI executes small every ~3 chapters, big at every big-cadence chapter — dynamic: clamp(round_half_up(0.1T), 5, 20), T < 30 skips big cadence; committed chapters are checked against their `big_cadence_snapshot`). See `docs/HOOKS_AND_DESIRE.md`. |
 | Ending plan | — | Compass carries `target_chapters` + `ending_summary` (one sentence, optional at start) + `planned_ending` (3 beats: climax, character fates, central-question answer — director-only, never fed to prose). Phases: setup / middle / convergence / finale window [T−tol, T+tol] — see `scripts/phase.py`. |
 
-**Hard rules (v2.4.0):**
+**Hard rules (v2.5.0):**
 1. **Bible/outline first.** No prose before canon + outline + voice exist (Gate 1 — author-approved or generated in full-auto Step 1; in user-driven mode the outline comes from the author's submission, validated first — see rule 15).
 2. **Golden 3 first.** Write and diagnose chapters 1–3 before bulk serialising (Gate 2). Do not bulk-generate unvalidated chapters, while allowing multi-chapter serial progression up to N chapters cleanly.
 3. **Chapter contract before prose.** Every chapter has a contract (`templates/chapter_contract.md`):
@@ -173,6 +191,28 @@ submissions.
     characters — ask the MUST-ASK gaps, do not write prose), L3 detailed
     outline (normal flow), L4 chapter drafts (review drafts against the
     outline; drafts enter canon only via CHAPTER_COMMIT).
+18. **Relation / event / timeline graph and the pre-draft beats gate
+    (v2.5.0).** The graph tables are part of state (see `docs/GRAPH.md`):
+    `state/relations.json` (every relation is one typed edge — type from
+    the enum 血缘/姻亲/师徒/主仆/仇敌/盟友/恋人/上下级 — with direction,
+    `since_chapter` and `status`; no edge means no direct relation),
+    `state/events.json` (every event has an id, chapter, day, place,
+    participants, cause and effect; an event with no effect is not an
+    event), and `state/timeline.md` (one clock, one line per chapter,
+    parallel threads labelled; flashbacks marked “叙事时间 ≠ 故事时间”).
+    Relations and events are registered **only in CHAPTER_COMMIT** and
+    rolled back together with the chapter that registered them — a
+    rolled-back relation or event must leave no orphan edge behind.
+    `state/characters.json` is a generated mirror of
+    `bible/characters.md` (`check_graph.py --derive`); never hand-edit
+    it, and a stale mirror fails the check. Run
+    `scripts/check_graph.py` on every commit and every arc review (G1–G5
+    blocking, G6–G7 warnings). **Beats gate:** before any chapter is
+    drafted, and before contracts are generated from the outline, the
+    whole outline must pass `scripts/beat_budget.py gate` (consecutive
+    chapters from 1, hook >= 10 chars, known desire, >= 1 beat with text,
+    per-beat budgets) — a chapter that cannot fill its length is caught
+    here, not in the chapter audit after the prose is written.
 
 ## Book project layout (created by `init`, see below)
 
@@ -184,6 +224,7 @@ my-book/
   bible/     canon.md, characters.md, world.md, rules.md, voice.md   (hard facts, read every chapter)
   outline/   overview.md, volumes/, chapters.yaml                   (3 levels)
   state/     summary.md, character_state.md, foreshadowing.md, knows.md, progress.md, timeline.md
+             relations.json, events.json, characters.json (generated — see Hard rule 18)
   chapters/  001.md, 002.md, ...                                     (one file per chapter)
 ```
 
@@ -224,7 +265,10 @@ filling the gaps / revise the outline (which goes through versioning first —
 snapshot, then diff, then the impact list). No prose before the author confirms.
 Otherwise build `bible/` (world, characters, rules, voice, hard constraints, culture anchors:
 clothing / food / objects / landscape / colour — one concrete line each) and
-`outline/` (compass + first arc in detail). Set the compass target (default 100
+`outline/` (compass + first arc in detail). Seed the graph tables at Gate 1
+too: the core relations in `state/relations.json` (type, direction,
+`since_chapter`) and the first events in `state/events.json` — a bible
+whose people have no stated relations is not Gate 1-ready. Set the compass target (default 100
 chapters; short books use a target-words goal instead) and, when known, a
 one-sentence `ending_summary` + a 3-beat `planned_ending` (director-only,
 `outline/overview.md` — never fed to prose). The ending may stay blank at first:
@@ -244,7 +288,8 @@ diagnose, fix the contract — not the prose alone — then continue the serial.
    one-line phase instruction — it never sees `ending_summary` or `planned_ending`.
    Ensure supporting cast interacts meaningfully (no nameless NPCs).
 3. **Sub-review:** a separate reviewer pass runs the checks (`scripts/check_chapter.py`,
-   `check_continuity.py`, `check_hooks.py`, `scripts/check_contract.py`) + the 8-dimension audit in `checklists/chapter_audit.md`.
+   `check_continuity.py`, `check_hooks.py`, `scripts/check_graph.py`,
+   `scripts/check_contract.py`) + the 8-dimension audit in `checklists/chapter_audit.md`.
    In user-driven mode also run `scripts/check_fidelity.py` — it checks the chapter
    against the author's outline (title, hook, desire, characters, foreshadowing,
    must_happen beats by keyword) and blocks the commit on any mismatch.
@@ -252,11 +297,17 @@ diagnose, fix the contract — not the prose alone — then continue the serial.
 4. **Revise (bounded):** local patch only, one re-audit, then flag.
 5. **Commit:** `CHAPTER_COMMIT` writes new facts to `state/`
    (summary, character state, foreshadowing ledger, knows lists, timeline, and any `new_characters`).
-   Then regenerate the projections. A commit is atomic: prose + state together, or neither.
+   It also registers the chapter's new relations and events
+   (`state/relations.json`, `state/events.json`), regenerates the
+   generated mirror (`scripts/check_graph.py --derive`), and runs
+   `scripts/check_graph.py` — a commit that fails the graph check does
+   not land. Then regenerate the projections. A commit is atomic: prose + state together, or neither.
 
 ### Step 4 — Arc review (every arc / every 30 chapters)
 Re-plan the next arc from summaries + ledger + character snapshots. Fork the plan
-every 30 chapters. Retire, escalate (`progressing`), reschedule (`deferred`), or pay off stale threads; never silently drop one.
+every 30 chapters. Retire, escalate (`progressing`), reschedule (`deferred`), or pay off stale threads; never silently drop one. Re-run
+`scripts/check_graph.py` at every arc review — a review that leaves a
+stale edge or a dead character in place is incomplete.
 In user-driven mode, never replan an arc marked `frozen: true` in
 `user_outline.yaml` — only the author may change a frozen arc, by revising the
 submission: snapshot the current version first
